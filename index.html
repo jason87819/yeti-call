@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>雪男來電 v8.6 分享通用版（小朋友＋語速調整）</title>
+  <title>雪男來電 v8.7 分享通用版（yeti_roar.mp3＋語速調整）</title>
   <style>
     :root {
       --bg-dark: #090507;
@@ -266,7 +266,7 @@
   <!-- 畫面 1：待機主畫面 -->
   <div id="homeScreen" class="screen active">
     <div class="top-bar">
-      <span>🩸 狂暴雪男專線 v8.6</span>
+      <span>🩸 狂暴雪男專線 v8.7</span>
       <button class="icon-btn" onclick="openSettings()">⚙️ 語速＆音量</button>
     </div>
 
@@ -330,8 +330,8 @@
 
     <div class="in-call-panel">
       <div class="quick-chips">
-        <div class="chip roar-chip" onclick="triggerHorrorRoar(2.0, true)">
-          👹 恐怖怪獸大咆哮（低吼＋撕裂聲）
+        <div class="chip roar-chip" onclick="triggerHorrorRoar(2.0)">
+          👹 恐怖怪獸大咆哮
         </div>
         <div class="chip" onclick="playMonsterClip('yeti_intro.mp3', '我是雪男，小朋友不聽話嗎？', 1.2)">
           👹 雪男問小朋友
@@ -377,7 +377,8 @@
         <label>固定讀取同資料夾檔名：</label>
         <div class="file-ref">
           照片：<code>yeti.jpg</code>（找不到時自動試 <code>yeti</code>）<br />
-          音效：<code>yeti_intro.mp3</code>、<code>yeti_eat.mp3</code>、<code>yeti_sleep.mp3</code>、<code>yeti_forgive.mp3</code>
+          咆哮：<code>yeti_roar.mp3</code>（找不到時改用低沉合成低吼）<br />
+          語音：<code>yeti_intro.mp3</code>、<code>yeti_eat.mp3</code>、<code>yeti_sleep.mp3</code>、<code>yeti_forgive.mp3</code>
         </div>
       </div>
     </div>
@@ -385,6 +386,7 @@
 
   <script>
     const PHOTO_CANDIDATES = ["yeti.jpg", "yeti"];
+    const ROAR_FILE = "yeti_roar.mp3";
     let photoIdx = 0;
     let ringInterval = null;
     let timerInterval = null;
@@ -419,6 +421,10 @@
       return parseFloat(document.getElementById("rateInput")?.value || "1.0");
     }
 
+    function getVolume() {
+      return parseFloat(document.getElementById("volInput")?.value || "0.95");
+    }
+
     function applyPlaybackRate() {
       const rate = getPlaybackRate();
       document.getElementById("rateLabel").textContent = `${rate.toFixed(2)}x`;
@@ -441,30 +447,29 @@
       }
     }
 
-    function playHorrorRoar(duration = 1.6, withScreech = false) {
+    function playSynthGrowlFallback(duration = 1.5) {
       return new Promise((resolve) => {
         try {
           const ctx = getAudioCtx();
           const now = ctx.currentTime;
-          const vol = parseFloat(document.getElementById("volInput")?.value || "0.95");
+          const vol = getVolume();
 
           const osc1 = ctx.createOscillator();
           osc1.type = "sawtooth";
-          osc1.frequency.setValueAtTime(84, now);
-          osc1.frequency.linearRampToValueAtTime(112, now + duration * 0.25);
-          osc1.frequency.exponentialRampToValueAtTime(44, now + duration);
+          osc1.frequency.setValueAtTime(62, now);
+          osc1.frequency.linearRampToValueAtTime(76, now + duration * 0.3);
+          osc1.frequency.exponentialRampToValueAtTime(38, now + duration);
 
           const osc2 = ctx.createOscillator();
-          osc2.type = "square";
-          osc2.frequency.setValueAtTime(48, now);
-          osc2.frequency.linearRampToValueAtTime(64, now + duration * 0.25);
-          osc2.frequency.exponentialRampToValueAtTime(30, now + duration);
+          osc2.type = "sawtooth";
+          osc2.frequency.setValueAtTime(36, now);
+          osc2.frequency.exponentialRampToValueAtTime(26, now + duration);
 
           const lfo = ctx.createOscillator();
           lfo.type = "sine";
-          lfo.frequency.setValueAtTime(28, now);
+          lfo.frequency.setValueAtTime(16, now);
           const lfoGain = ctx.createGain();
-          lfoGain.gain.setValueAtTime(22, now);
+          lfoGain.gain.setValueAtTime(10, now);
           lfo.connect(lfoGain);
           lfoGain.connect(osc1.frequency);
 
@@ -479,19 +484,19 @@
 
           const filter = ctx.createBiquadFilter();
           filter.type = "lowpass";
-          filter.frequency.setValueAtTime(350, now);
-          filter.frequency.linearRampToValueAtTime(620, now + duration * 0.25);
-          filter.frequency.exponentialRampToValueAtTime(150, now + duration);
-          filter.Q.value = 4.2;
+          filter.frequency.setValueAtTime(240, now);
+          filter.frequency.linearRampToValueAtTime(340, now + duration * 0.3);
+          filter.frequency.exponentialRampToValueAtTime(110, now + duration);
+          filter.Q.value = 2.5;
 
           const masterGain = ctx.createGain();
           masterGain.gain.setValueAtTime(0.01, now);
-          masterGain.gain.linearRampToValueAtTime(0.75 * vol, now + 0.1);
-          masterGain.gain.setValueAtTime(0.65 * vol, now + duration * 0.65);
+          masterGain.gain.linearRampToValueAtTime(0.65 * vol, now + 0.14);
+          masterGain.gain.setValueAtTime(0.55 * vol, now + duration * 0.65);
           masterGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
           const noiseGain = ctx.createGain();
-          noiseGain.gain.setValueAtTime(0.35, now);
+          noiseGain.gain.setValueAtTime(0.28, now);
 
           osc1.connect(filter);
           osc2.connect(filter);
@@ -510,42 +515,68 @@
           lfo.stop(now + duration);
           noise.stop(now + duration);
 
-          if (withScreech) {
-            const screechOsc = ctx.createOscillator();
-            screechOsc.type = "sawtooth";
-            const sStart = now + duration * 0.35;
-            const sDur = duration * 0.5;
-            screechOsc.frequency.setValueAtTime(300, sStart);
-            screechOsc.frequency.exponentialRampToValueAtTime(520, sStart + sDur * 0.3);
-            screechOsc.frequency.exponentialRampToValueAtTime(175, sStart + sDur);
-
-            const sGain = ctx.createGain();
-            sGain.gain.setValueAtTime(0.001, sStart);
-            sGain.gain.linearRampToValueAtTime(0.2 * vol, sStart + 0.06);
-            sGain.gain.exponentialRampToValueAtTime(0.001, sStart + sDur);
-
-            screechOsc.connect(sGain);
-            sGain.connect(ctx.destination);
-            screechOsc.start(sStart);
-            screechOsc.stop(sStart + sDur);
-          }
-
           if (navigator.vibrate) {
-            navigator.vibrate([250, 60, 350, 60, 350]);
+            navigator.vibrate([220, 80, 300]);
           }
 
-          const avatar = document.getElementById("talkingAvatar");
-          const callScreen = document.getElementById("callScreen");
-          if (avatar) avatar.classList.add("speaking");
-          if (callScreen) callScreen.classList.add("horror-flash");
-
-          setTimeout(() => {
-            if (avatar) avatar.classList.remove("speaking");
-            if (callScreen) callScreen.classList.remove("horror-flash");
-            resolve();
-          }, duration * 1000);
+          setTimeout(resolve, duration * 1000);
         } catch (e) {
           resolve();
+        }
+      });
+    }
+
+    function playRoarAudio(fallbackDuration = 1.5, useCustomRate = false) {
+      return new Promise((resolve) => {
+        const avatar = document.getElementById("talkingAvatar");
+        const callScreen = document.getElementById("callScreen");
+        if (avatar) avatar.classList.add("speaking");
+        if (callScreen) callScreen.classList.add("horror-flash");
+
+        const cleanupAnim = () => {
+          if (avatar) avatar.classList.remove("speaking");
+          if (callScreen) callScreen.classList.remove("horror-flash");
+        };
+
+        try {
+          stopCurrentAudio();
+          const audio = new Audio(ROAR_FILE);
+          activeAudio = audio;
+          audio.volume = getVolume();
+          audio.playbackRate = useCustomRate ? getPlaybackRate() : 1.0;
+
+          let settled = false;
+          const finishWithAudio = () => {
+            if (settled) return;
+            settled = true;
+            if (activeAudio === audio) activeAudio = null;
+            cleanupAnim();
+            resolve();
+          };
+
+          const fallbackToSynth = () => {
+            if (settled) return;
+            settled = true;
+            if (activeAudio === audio) activeAudio = null;
+            playSynthGrowlFallback(fallbackDuration).then(() => {
+              cleanupAnim();
+              resolve();
+            });
+          };
+
+          audio.onended = finishWithAudio;
+          audio.onerror = fallbackToSynth;
+          setTimeout(finishWithAudio, 15000);
+
+          const p = audio.play();
+          if (p && typeof p.catch === "function") {
+            p.catch(fallbackToSynth);
+          }
+        } catch (e) {
+          playSynthGrowlFallback(fallbackDuration).then(() => {
+            cleanupAnim();
+            resolve();
+          });
         }
       });
     }
@@ -556,7 +587,7 @@
           stopCurrentAudio();
           const audio = new Audio(src);
           activeAudio = audio;
-          audio.volume = parseFloat(document.getElementById("volInput")?.value || "0.95");
+          audio.volume = getVolume();
           audio.playbackRate = getPlaybackRate();
 
           const avatar = document.getElementById("talkingAvatar");
@@ -595,7 +626,7 @@
       stopCurrentAudio();
       document.getElementById("yetiLine").textContent = `「${subtitleText}」`;
       document.getElementById("liveStatus").textContent = "👹 狂暴雪男咆哮中...";
-      await playHorrorRoar(roarDur, false);
+      await playRoarAudio(roarDur, false);
       document.getElementById("liveStatus").textContent = `👹 怪獸低語中（${getPlaybackRate().toFixed(2)}x）...`;
       await playAudioFile(audioSrc);
       if (!document.getElementById("liveStatus").textContent.startsWith("⚠️")) {
@@ -603,11 +634,11 @@
       }
     }
 
-    function triggerHorrorRoar(duration = 2.0, withScreech = true) {
+    function triggerHorrorRoar(duration = 2.0) {
       stopCurrentAudio();
       document.getElementById("yetiLine").textContent = "「吼嗚嗚嗚～～～～！！！！」";
       document.getElementById("liveStatus").textContent = "👹 怪獸恐怖大咆哮！";
-      playHorrorRoar(duration, withScreech).then(() => {
+      playRoarAudio(duration, true).then(() => {
         document.getElementById("liveStatus").textContent = "通話中（怪獸盯著你...）";
       });
     }
