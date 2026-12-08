@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>雪男來電 v8.11 分享通用版（實心大隻身後現身）</title>
+  <title>雪男來電 v8.13 分享通用版（只在身後現身）</title>
   <link rel="icon" type="image/jpeg" href="yeti.jpg" />
   <link rel="apple-touch-icon" href="yeti.jpg" />
   <style>
@@ -342,7 +342,7 @@
   <!-- 畫面 1：待機主畫面 -->
   <div id="homeScreen" class="screen active">
     <div class="top-bar">
-      <span>🩸 狂暴雪男專線 v8.11</span>
+      <span>🩸 狂暴雪男專線 v8.13</span>
       <button class="icon-btn" onclick="openSettings()">⚙️ 語速＆音量</button>
     </div>
 
@@ -432,7 +432,7 @@
     </div>
   </div>
 
-  <!-- 前鏡頭＋人像分割：雪男站在小朋友身後探頭 -->
+  <!-- 前鏡頭＋人像分割：雪男只出現在身後 -->
   <div id="camStage">
     <div class="cam-top">
       <span id="segStatus" class="cam-badge">📷 啟動前鏡頭與人像分割中...</span>
@@ -503,7 +503,6 @@
     let audioCtx = null;
     let activeAudio = null;
 
-    // 前鏡頭與人像分割狀態
     let camStream = null;
     let videoEl = null;
     let rafId = null;
@@ -516,10 +515,9 @@
 
     const maskCanvas = document.createElement("canvas");
     const maskCtx = maskCanvas.getContext("2d", { willReadFrequently: true });
-    const fgCanvas = document.createElement("canvas");
-    const fgCtx = fgCanvas.getContext("2d");
+    const yetiLayerCanvas = document.createElement("canvas");
+    const yetiLayerCtx = yetiLayerCanvas.getContext("2d");
 
-    // 去白底後的雪男實心精靈圖
     const yetiCutoutCanvas = document.createElement("canvas");
     const yetiCutoutCtx = yetiCutoutCanvas.getContext("2d");
     let yetiCutoutReady = false;
@@ -535,11 +533,11 @@
         const h = img.naturalHeight || img.height;
         if (!w || !h) return;
 
-        // 保留完整雪男本體（頭、手、身體與腳），只避開最外緣白邊
-        const cropX = Math.floor(w * 0.04);
-        const cropY = Math.floor(h * 0.05);
-        const cropW = Math.floor(w * 0.88);
-        const cropH = Math.floor(h * 0.90);
+        // 裁切水墨雪男主體，排除左下方米白底塊與四周白邊
+        const cropX = Math.floor(w * 0.28);
+        const cropY = Math.floor(h * 0.14);
+        const cropW = Math.floor(w * 0.68);
+        const cropH = Math.floor(h * 0.80);
 
         const tempCanvas = document.createElement("canvas");
         tempCanvas.width = cropW;
@@ -559,8 +557,9 @@
           const minCh = Math.min(r, g, b);
           const sat = maxCh - minCh;
 
-          // 只去掉亮米白底，雪男本體與紅色印章維持實心不透明
-          if (brightness > 205 && sat < 35) {
+          // 把偏米白/淺灰底色（包含偏黃米色牆面）轉為透明，只留深色雪男與紅印章
+          const isWarmCreamBg = r > 155 && g > 140 && b > 105 && brightness > 138 && sat < 65;
+          if (isWarmCreamBg || (brightness > 175 && sat < 50)) {
             d[i + 3] = 0;
           } else {
             d[i + 3] = 255;
@@ -966,7 +965,7 @@
           outputConfidenceMasks: false
         });
         segmenterReady = true;
-        segStatus.textContent = "👹 雪男躲在身後偷看中";
+        segStatus.textContent = "👹 雪男只在身後現身";
         return true;
       } catch (err) {
         console.warn("Segmenter load failed:", err);
@@ -976,7 +975,7 @@
       }
     }
 
-    function drawYetiPeekingBehind(ctx, width, height, nowMs) {
+    function drawYetiBehindOnly(ctx, width, height, nowMs) {
       if (!yetiCutoutReady) {
         if (yetiImg.complete && yetiImg.naturalWidth > 0) {
           buildYetiCutout(yetiImg);
@@ -984,44 +983,51 @@
         if (!yetiCutoutReady) return;
       }
 
+      yetiLayerCanvas.width = width;
+      yetiLayerCanvas.height = height;
+      yetiLayerCtx.clearRect(0, 0, width, height);
+
       const aspect = yetiCutoutCanvas.width / yetiCutoutCanvas.height;
-      // 放大雪男尺寸，咆哮或講話時更明顯往前探出
-      const peekProgress = isSpeakingEffect ? 1.0 : 0.45 + 0.12 * Math.sin(nowMs * 0.0022);
-      const baseH = Math.min(width, height) * (0.76 + peekProgress * 0.28);
+      const baseH = Math.min(width, height) * (isSpeakingEffect ? 0.98 : 0.78);
       const baseW = baseH * aspect;
 
       const shakeX = isSpeakingEffect
-        ? Math.sin(nowMs * 0.055) * 16
+        ? Math.sin(nowMs * 0.055) * 14
         : Math.sin(nowMs * 0.003) * 5;
       const shakeY = isSpeakingEffect
-        ? Math.cos(nowMs * 0.065) * 12
-        : Math.cos(nowMs * 0.0025) * 4;
+        ? Math.cos(nowMs * 0.065) * 10
+        : Math.cos(nowMs * 0.0025) * 3;
 
-      // 站在右後方探頭，放大後依然能看到完整雪男身形並被前景人像遮擋一部分
-      const targetX = width - baseW * 0.72 - (peekProgress * baseW * 0.14) + shakeX;
-      const targetY = height * 0.05 + (1 - peekProgress) * (baseH * 0.12) + shakeY;
+      // 放在畫面右側後方，咆哮時往內探出
+      const peekShift = isSpeakingEffect ? baseW * 0.14 : 0;
+      const targetX = width - baseW * 0.78 - peekShift + shakeX;
+      const targetY = height * 0.06 + shakeY;
 
-      ctx.save();
-      ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = 1.0;
-      ctx.drawImage(yetiCutoutCanvas, targetX, targetY, baseW, baseH);
-      ctx.restore();
-    }
+      yetiLayerCtx.globalAlpha = 1.0;
+      yetiLayerCtx.drawImage(yetiCutoutCanvas, targetX, targetY, baseW, baseH);
 
-    function updateForegroundPersonCanvas(vw, vh) {
-      if (!latestMaskCanvas) return;
-      fgCtx.save();
-      fgCtx.clearRect(0, 0, vw, vh);
-      fgCtx.translate(vw, 0);
-      fgCtx.scale(-1, 1);
-      fgCtx.drawImage(videoEl, 0, 0, vw, vh);
-      fgCtx.setTransform(1, 0, 0, 1, 0, 0);
-      fgCtx.globalCompositeOperation = "destination-in";
-      fgCtx.filter = "blur(1.5px)";
-      fgCtx.translate(vw, 0);
-      fgCtx.scale(-1, 1);
-      fgCtx.drawImage(latestMaskCanvas, 0, 0, latestMaskCanvas.width, latestMaskCanvas.height, 0, 0, vw, vh);
-      fgCtx.restore();
+      // 若有人像遮罩，把「人所在的位置」從雪男圖層挖掉，確保雪男只在身後、不蓋人身上
+      if (segmenterReady && latestMaskCanvas) {
+        yetiLayerCtx.save();
+        yetiLayerCtx.globalCompositeOperation = "destination-out";
+        yetiLayerCtx.filter = "blur(2px)";
+        yetiLayerCtx.translate(width, 0);
+        yetiLayerCtx.scale(-1, 1);
+        yetiLayerCtx.drawImage(
+          latestMaskCanvas,
+          0,
+          0,
+          latestMaskCanvas.width,
+          latestMaskCanvas.height,
+          0,
+          0,
+          width,
+          height
+        );
+        yetiLayerCtx.restore();
+      }
+
+      ctx.drawImage(yetiLayerCanvas, 0, 0);
     }
 
     function renderArFrame(nowMs = 0) {
@@ -1038,21 +1044,18 @@
           canvas.height = vh;
           maskCanvas.width = vw;
           maskCanvas.height = vh;
-          fgCanvas.width = vw;
-          fgCanvas.height = vh;
+          yetiLayerCanvas.width = vw;
+          yetiLayerCanvas.height = vh;
         }
 
-        // 1. 底層：水平鏡像的前鏡頭完整畫面
+        // 1. 鏡像前鏡頭畫面
         ctx.save();
         ctx.translate(vw, 0);
         ctx.scale(-1, 1);
         ctx.drawImage(videoEl, 0, 0, vw, vh);
         ctx.restore();
 
-        // 2. 中層：實心、放大後的雪男從身後探頭
-        drawYetiPeekingBehind(ctx, vw, vh, nowMs);
-
-        // 3. 頂層：人像分割把小朋友前景蓋回雪男前面
+        // 2. 更新人像遮罩
         if (segmenterReady && imageSegmenter && videoEl.currentTime !== lastVideoTime) {
           lastVideoTime = videoEl.currentTime;
           try {
@@ -1071,6 +1074,7 @@
               const imgData = maskCtx.createImageData(mw, mh);
               const pixels = imgData.data;
               for (let i = 0; i < maskData.length; i++) {
+                // category > 0 視為人像前景（背景通常為 0）
                 const isPerson = maskData[i] > 0 ? 255 : 0;
                 const idx = i * 4;
                 pixels[idx] = 255;
@@ -1085,10 +1089,8 @@
           } catch (e) {}
         }
 
-        if (segmenterReady && latestMaskCanvas) {
-          updateForegroundPersonCanvas(vw, vh);
-          ctx.drawImage(fgCanvas, 0, 0, vw, vh);
-        }
+        // 3. 畫出「只出現在身後背景區」的實心大隻雪男
+        drawYetiBehindOnly(ctx, vw, vh, nowMs);
       }
 
       rafId = requestAnimationFrame(renderArFrame);
