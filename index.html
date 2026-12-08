@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>雪男來電 v8.8 分享通用版（yeti_roar.mp3＋語速記憶）</title>
+  <title>雪男來電 v8.9 分享通用版（人像分割現身）</title>
   <link rel="icon" type="image/jpeg" href="yeti.jpg" />
   <link rel="apple-touch-icon" href="yeti.jpg" />
   <style>
@@ -183,6 +183,10 @@
       background: rgba(220, 38, 38, 0.65);
       transform: scale(0.97);
     }
+    .chip.active-cam {
+      background: rgba(220, 38, 38, 0.78);
+      border-color: #fca5a5;
+    }
     .roar-chip {
       grid-column: span 2;
       background: linear-gradient(135deg, #b91c1c, #450a0a);
@@ -261,6 +265,77 @@
       padding: 8px 10px;
       line-height: 1.5;
     }
+
+    /* 前鏡頭＋人像分割疊層視窗 */
+    #camStage {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: #070305;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px;
+    }
+    #camStage.open {
+      display: flex;
+    }
+    .cam-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 2;
+    }
+    .cam-badge {
+      background: rgba(127, 29, 29, 0.85);
+      border: 1px solid rgba(254, 202, 202, 0.45);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .cam-canvas-wrap {
+      position: relative;
+      flex: 1;
+      margin: 10px 0;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 2px solid rgba(239, 68, 68, 0.65);
+      box-shadow: 0 0 36px rgba(220, 38, 38, 0.45);
+      background: #120608;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #arCanvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .cam-subtitle {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      background: rgba(18, 6, 8, 0.86);
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      border-radius: 12px;
+      padding: 8px 12px;
+      text-align: center;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #fecaca;
+      pointer-events: none;
+    }
+    .cam-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      z-index: 2;
+    }
   </style>
 </head>
 <body>
@@ -268,7 +343,7 @@
   <!-- 畫面 1：待機主畫面 -->
   <div id="homeScreen" class="screen active">
     <div class="top-bar">
-      <span>🩸 狂暴雪男專線 v8.8</span>
+      <span>🩸 狂暴雪男專線 v8.9</span>
       <button class="icon-btn" onclick="openSettings()">⚙️ 語速＆音量</button>
     </div>
 
@@ -347,10 +422,38 @@
         <div class="chip" onclick="playMonsterClip('yeti_forgive.mp3', '既然你答應要乖乖聽話那我這次就放過你', 0.9)">
           ⭐ 乖乖就放過你
         </div>
+        <div id="camBtn" class="chip" onclick="openBehindKidCamera()">
+          📷 讓雪男看看小朋友是誰
+        </div>
       </div>
 
       <div class="hangup-row">
         <button class="round-btn btn-red" onclick="endCall()">📵</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 前鏡頭＋人像分割：雪男站在小朋友身後 -->
+  <div id="camStage">
+    <div class="cam-top">
+      <span id="segStatus" class="cam-badge">📷 啟動前鏡頭與人像分割中...</span>
+      <button class="icon-btn" onclick="closeBehindKidCamera()">✕ 關掉鏡頭</button>
+    </div>
+
+    <div class="cam-canvas-wrap">
+      <canvas id="arCanvas"></canvas>
+      <div id="camSubtitle" class="cam-subtitle">「我看到小朋友躲在後面了...」</div>
+    </div>
+
+    <div class="cam-controls">
+      <div class="chip roar-chip" onclick="triggerHorrorRoar(2.0)">
+        👹 身後大咆哮
+      </div>
+      <div class="chip" onclick="playMonsterClip('yeti_eat.mp3', '你再不好好吃飯我就過去找你', 1.25)">
+        🍚 不好好吃飯
+      </div>
+      <div class="chip" onclick="playMonsterClip('yeti_sleep.mp3', '你再不好好睡覺我就過去找你', 1.25)">
+        🌙 不好好睡覺
       </div>
     </div>
   </div>
@@ -386,7 +489,9 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import { FilesetResolver, ImageSegmenter } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
     const PHOTO_CANDIDATES = ["yeti.jpg", "yeti"];
     const ROAR_FILE = "yeti_roar.mp3";
     const STORAGE_RATE_KEY = "yeti_call_rate_v1";
@@ -398,6 +503,25 @@
     let seconds = 0;
     let audioCtx = null;
     let activeAudio = null;
+
+    // 前鏡頭與人像分割狀態
+    let camStream = null;
+    let videoEl = null;
+    let rafId = null;
+    let camActive = false;
+    let imageSegmenter = null;
+    let segmenterReady = false;
+    let lastVideoTime = -1;
+    let isSpeakingEffect = false;
+
+    const maskCanvas = document.createElement("canvas");
+    const maskCtx = maskCanvas.getContext("2d", { willReadFrequently: true });
+    const fgCanvas = document.createElement("canvas");
+    const fgCtx = fgCanvas.getContext("2d");
+
+    const yetiImg = new Image();
+    yetiImg.crossOrigin = "anonymous";
+    yetiImg.src = "yeti.jpg";
 
     const screens = {
       home: document.getElementById("homeScreen"),
@@ -414,12 +538,18 @@
       photoIdx++;
       if (photoIdx < PHOTO_CANDIDATES.length) {
         const nextSrc = PHOTO_CANDIDATES[photoIdx];
+        yetiImg.src = nextSrc;
         document.querySelectorAll(".yeti-avatar").forEach(el => {
           el.src = nextSrc;
         });
       } else {
         img.onerror = null;
       }
+    }
+
+    function setSubtitle(text) {
+      document.getElementById("yetiLine").textContent = text;
+      document.getElementById("camSubtitle").textContent = text;
     }
 
     function getPlaybackRate() {
@@ -487,6 +617,16 @@
         activeAudio.currentTime = 0;
         activeAudio = null;
       }
+    }
+
+    function setSpeakingVisual(active) {
+      isSpeakingEffect = active;
+      const avatar = document.getElementById("talkingAvatar");
+      const callScreen = document.getElementById("callScreen");
+      const camStage = document.getElementById("camStage");
+      if (avatar) avatar.classList.toggle("speaking", active);
+      if (callScreen) callScreen.classList.toggle("horror-flash", active);
+      if (camStage) camStage.classList.toggle("horror-flash", active);
     }
 
     function playSynthGrowlFallback(duration = 1.5) {
@@ -570,15 +710,7 @@
 
     function playRoarAudio(fallbackDuration = 1.5, useCustomRate = false) {
       return new Promise((resolve) => {
-        const avatar = document.getElementById("talkingAvatar");
-        const callScreen = document.getElementById("callScreen");
-        if (avatar) avatar.classList.add("speaking");
-        if (callScreen) callScreen.classList.add("horror-flash");
-
-        const cleanupAnim = () => {
-          if (avatar) avatar.classList.remove("speaking");
-          if (callScreen) callScreen.classList.remove("horror-flash");
-        };
+        setSpeakingVisual(true);
 
         try {
           stopCurrentAudio();
@@ -592,7 +724,7 @@
             if (settled) return;
             settled = true;
             if (activeAudio === audio) activeAudio = null;
-            cleanupAnim();
+            setSpeakingVisual(false);
             resolve();
           };
 
@@ -601,7 +733,7 @@
             settled = true;
             if (activeAudio === audio) activeAudio = null;
             playSynthGrowlFallback(fallbackDuration).then(() => {
-              cleanupAnim();
+              setSpeakingVisual(false);
               resolve();
             });
           };
@@ -616,7 +748,7 @@
           }
         } catch (e) {
           playSynthGrowlFallback(fallbackDuration).then(() => {
-            cleanupAnim();
+            setSpeakingVisual(false);
             resolve();
           });
         }
@@ -632,17 +764,13 @@
           audio.volume = getVolume();
           audio.playbackRate = getPlaybackRate();
 
-          const avatar = document.getElementById("talkingAvatar");
-          const callScreen = document.getElementById("callScreen");
-          if (avatar) avatar.classList.add("speaking");
-          if (callScreen) callScreen.classList.add("horror-flash");
+          setSpeakingVisual(true);
 
           let done = false;
           const finish = (failed = false) => {
             if (done) return;
             done = true;
-            if (avatar) avatar.classList.remove("speaking");
-            if (callScreen) callScreen.classList.remove("horror-flash");
+            setSpeakingVisual(false);
             if (activeAudio === audio) activeAudio = null;
             if (failed) {
               document.getElementById("liveStatus").textContent = `⚠️ 找不到同資料夾的 ${src}`;
@@ -659,6 +787,7 @@
             p.catch(() => finish(true));
           }
         } catch (e) {
+          setSpeakingVisual(false);
           resolve();
         }
       });
@@ -666,7 +795,7 @@
 
     async function playMonsterClip(audioSrc, subtitleText, roarDur = 1.2) {
       stopCurrentAudio();
-      document.getElementById("yetiLine").textContent = `「${subtitleText}」`;
+      setSubtitle(`「${subtitleText}」`);
       document.getElementById("liveStatus").textContent = "👹 狂暴雪男咆哮中...";
       await playRoarAudio(roarDur, false);
       document.getElementById("liveStatus").textContent = `👹 怪獸低語中（${getPlaybackRate().toFixed(2)}x）...`;
@@ -678,7 +807,7 @@
 
     function triggerHorrorRoar(duration = 2.0) {
       stopCurrentAudio();
-      document.getElementById("yetiLine").textContent = "「吼嗚嗚嗚～～～～！！！！」";
+      setSubtitle("「吼嗚嗚嗚～～～～！！！！」");
       document.getElementById("liveStatus").textContent = "👹 怪獸恐怖大咆哮！";
       playRoarAudio(duration, true).then(() => {
         document.getElementById("liveStatus").textContent = "通話中（怪獸盯著你...）";
@@ -716,7 +845,7 @@
     function startOutgoingCall() {
       showScreen("call");
       document.getElementById("liveStatus").textContent = "撥號中...";
-      document.getElementById("yetiLine").textContent = "嘟～嘟～深淵連線中...";
+      setSubtitle("嘟～嘟～深淵連線中...");
       beep(280, 0.28);
       if (navigator.vibrate) navigator.vibrate(150);
 
@@ -748,11 +877,11 @@
     }
 
     function endCall() {
+      closeBehindKidCamera();
       clearInterval(ringInterval);
       clearInterval(timerInterval);
       stopCurrentAudio();
-      document.getElementById("talkingAvatar").classList.remove("speaking");
-      document.getElementById("callScreen").classList.remove("horror-flash");
+      setSpeakingVisual(false);
       showScreen("home");
     }
 
@@ -762,6 +891,214 @@
     function closeSettings() {
       document.getElementById("settingsModal").classList.remove("open");
     }
+
+    async function ensureSegmenter() {
+      if (imageSegmenter) return true;
+      const segStatus = document.getElementById("segStatus");
+      try {
+        segStatus.textContent = "🧠 載入人像分割模型中...";
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+        imageSegmenter = await ImageSegmenter.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath:
+              "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          outputCategoryMask: true,
+          outputConfidenceMasks: false
+        });
+        segmenterReady = true;
+        segStatus.textContent = "👹 雪男已躲在小朋友身後";
+        return true;
+      } catch (err) {
+        console.warn("Segmenter load failed, fallback to direct composite:", err);
+        segmenterReady = false;
+        segStatus.textContent = "📷 相機已開啟（簡化疊加模式）";
+        return false;
+      }
+    }
+
+    function drawYetiBehind(ctx, width, height, nowMs) {
+      if (!yetiImg.complete || yetiImg.naturalWidth === 0) return;
+
+      const shakeX = isSpeakingEffect ? Math.sin(nowMs * 0.045) * 14 : Math.sin(nowMs * 0.003) * 5;
+      const shakeY = isSpeakingEffect ? Math.cos(nowMs * 0.055) * 10 : Math.cos(nowMs * 0.0025) * 4;
+      const pulseScale = isSpeakingEffect ? 1.12 + Math.sin(nowMs * 0.035) * 0.05 : 1.0;
+
+      // 雪男站在小朋友左後方偏上探頭的位置
+      const baseSize = Math.min(width, height) * 0.62 * pulseScale;
+      const drawX = width * 0.14 - baseSize * 0.25 + shakeX;
+      const drawY = height * 0.12 + shakeY;
+
+      ctx.save();
+      ctx.globalCompositeOperation = "multiply";
+      ctx.globalAlpha = isSpeakingEffect ? 0.96 : 0.86;
+      ctx.drawImage(yetiImg, drawX, drawY, baseSize, baseSize);
+
+      // 補一層紅色恐怖光暈讓輪廓更明顯
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = isSpeakingEffect ? 0.35 : 0.14;
+      ctx.fillStyle = "rgba(220, 38, 38, 0.55)";
+      ctx.beginPath();
+      ctx.arc(drawX + baseSize * 0.5, drawY + baseSize * 0.5, baseSize * 0.44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function renderArFrame(nowMs = 0) {
+      if (!camActive || !videoEl) return;
+
+      const canvas = document.getElementById("arCanvas");
+      const ctx = canvas.getContext("2d");
+
+      if (videoEl.readyState >= 2) {
+        const vw = videoEl.videoWidth || 640;
+        const vh = videoEl.videoHeight || 480;
+        if (canvas.width !== vw || canvas.height !== vh) {
+          canvas.width = vw;
+          canvas.height = vh;
+          maskCanvas.width = vw;
+          maskCanvas.height = vh;
+          fgCanvas.width = vw;
+          fgCanvas.height = vh;
+        }
+
+        // 1. 底層：水平鏡像的前鏡頭完整畫面
+        ctx.save();
+        ctx.translate(vw, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(videoEl, 0, 0, vw, vh);
+        ctx.restore();
+
+        // 2. 中層：雪男站在小朋友身後
+        drawYetiBehind(ctx, vw, vh, nowMs);
+
+        // 3. 頂層：用人像分割把小朋友前景蓋回雪男前面
+        if (segmenterReady && imageSegmenter && videoEl.currentTime !== lastVideoTime) {
+          lastVideoTime = videoEl.currentTime;
+          try {
+            imageSegmenter.segmentForVideo(videoEl, nowMs, (result) => {
+              const categoryMask = result?.categoryMask;
+              if (!categoryMask) return;
+              const maskData = categoryMask.getAsUint8Array();
+              const mw = categoryMask.width;
+              const mh = categoryMask.height;
+
+              const imgData = maskCtx.createImageData(mw, mh);
+              const pixels = imgData.data;
+              for (let i = 0; i < maskData.length; i++) {
+                // category > 0 在 MediaPipe selfie segmenter 代表人像前景
+                const isPerson = maskData[i] > 0 ? 255 : 0;
+                const idx = i * 4;
+                pixels[idx] = 255;
+                pixels[idx + 1] = 255;
+                pixels[idx + 2] = 255;
+                pixels[idx + 3] = isPerson;
+              }
+              maskCtx.putImageData(imgData, 0, 0);
+
+              fgCtx.save();
+              fgCtx.clearRect(0, 0, vw, vh);
+              fgCtx.translate(vw, 0);
+              fgCtx.scale(-1, 1);
+              fgCtx.drawImage(videoEl, 0, 0, vw, vh);
+              fgCtx.setTransform(1, 0, 0, 1, 0, 0);
+              fgCtx.globalCompositeOperation = "destination-in";
+              // mask 也要鏡像對齊
+              fgCtx.translate(vw, 0);
+              fgCtx.scale(-1, 1);
+              fgCtx.drawImage(maskCanvas, 0, 0, mw, mh, 0, 0, vw, vh);
+              fgCtx.restore();
+
+              categoryMask.close();
+            });
+          } catch (e) {}
+        }
+
+        if (segmenterReady) {
+          ctx.drawImage(fgCanvas, 0, 0, vw, vh);
+        }
+      }
+
+      rafId = requestAnimationFrame(renderArFrame);
+    }
+
+    async function openBehindKidCamera() {
+      const stage = document.getElementById("camStage");
+      const camBtn = document.getElementById("camBtn");
+      const segStatus = document.getElementById("segStatus");
+      stage.classList.add("open");
+      camBtn.classList.add("active-cam");
+      camActive = true;
+      setSubtitle("「我來看看小朋友是不是躲在鏡頭前面...」");
+
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          segStatus.textContent = "⚠️ 此瀏覽器不支援前鏡頭";
+          return;
+        }
+
+        if (!camStream) {
+          segStatus.textContent = "📷 請求前鏡頭權限中...";
+          camStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false
+          });
+        }
+
+        if (!videoEl) {
+          videoEl = document.createElement("video");
+          videoEl.setAttribute("playsinline", "");
+          videoEl.setAttribute("autoplay", "");
+          videoEl.muted = true;
+        }
+
+        videoEl.srcObject = camStream;
+        await videoEl.play();
+
+        await ensureSegmenter();
+        rafId = requestAnimationFrame(renderArFrame);
+      } catch (err) {
+        console.error(err);
+        segStatus.textContent = "⚠️ 無法開啟前鏡頭（請確認已允許相機權限）";
+      }
+    }
+
+    function closeBehindKidCamera() {
+      camActive = false;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (camStream) {
+        camStream.getTracks().forEach(t => t.stop());
+        camStream = null;
+      }
+      if (videoEl) {
+        videoEl.srcObject = null;
+      }
+      lastVideoTime = -1;
+      document.getElementById("camStage").classList.remove("open");
+      document.getElementById("camBtn").classList.remove("active-cam");
+    }
+
+    // 暴露給 HTML onclick 事件使用
+    window.openSettings = openSettings;
+    window.closeSettings = closeSettings;
+    window.applyPlaybackRate = applyPlaybackRate;
+    window.applyVolume = applyVolume;
+    window.tryNextPhotoSrc = tryNextPhotoSrc;
+    window.startOutgoingCall = startOutgoingCall;
+    window.startIncomingCall = startIncomingCall;
+    window.acceptIncomingCall = acceptIncomingCall;
+    window.endCall = endCall;
+    window.playMonsterClip = playMonsterClip;
+    window.triggerHorrorRoar = triggerHorrorRoar;
+    window.openBehindKidCamera = openBehindKidCamera;
+    window.closeBehindKidCamera = closeBehindKidCamera;
 
     loadSavedSettings();
   </script>
