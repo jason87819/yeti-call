@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>雪男來電 v8.15 分享通用版（左右肩膀各一隻實心雪男）</title>
+  <title>雪男來電 v8.16 分享通用版（去背雙肩雪男＋露全臉）</title>
   <link rel="icon" type="image/jpeg" href="yeti.jpg" />
   <link rel="apple-touch-icon" href="yeti.jpg" />
   <style>
@@ -342,7 +342,7 @@
   <!-- 畫面 1：待機主畫面 -->
   <div id="homeScreen" class="screen active">
     <div class="top-bar">
-      <span>🩸 狂暴雪男專線 v8.15</span>
+      <span>🩸 狂暴雪男專線 v8.16</span>
       <button class="icon-btn" onclick="openSettings()">⚙️ 語速＆音量</button>
     </div>
 
@@ -432,10 +432,10 @@
     </div>
   </div>
 
-  <!-- 前鏡頭：左右肩膀各站一隻實心雪男 -->
+  <!-- 前鏡頭：左右肩膀各站一隻去背雪男 -->
   <div id="camStage">
     <div class="cam-top">
-      <span id="segStatus" class="cam-badge">👹 左右肩膀各站一隻雪男</span>
+      <span id="segStatus" class="cam-badge">👹 左右肩膀各站一隻去背雪男</span>
       <button class="icon-btn" onclick="closeBehindKidCamera()">✕ 關掉鏡頭</button>
     </div>
 
@@ -507,8 +507,80 @@
     let camActive = false;
     let isSpeakingEffect = false;
 
+    const yetiCutoutCanvas = document.createElement("canvas");
+    const yetiCutoutCtx = yetiCutoutCanvas.getContext("2d");
+    let yetiCutoutReady = false;
+
     const yetiImg = new Image();
+    yetiImg.onload = () => buildYetiCutout(yetiImg);
     yetiImg.src = "yeti.jpg";
+
+    // 以 Blob 方式重新載入同資料夾照片，確保 Canvas 可讀像素進行去背
+    async function loadCutoutFromBlob(src) {
+      try {
+        const res = await fetch(src + "?cb=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) return;
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const blobImg = new Image();
+        blobImg.onload = () => {
+          buildYetiCutout(blobImg);
+          URL.revokeObjectURL(url);
+        };
+        blobImg.src = url;
+      } catch (e) {}
+    }
+    loadCutoutFromBlob("yeti.jpg");
+
+    function buildYetiCutout(img) {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) return;
+
+        // 裁切雪男主體範圍（排除外框白邊與底部印章）
+        const cropX = Math.floor(w * 0.20);
+        const cropY = Math.floor(h * 0.14);
+        const cropW = Math.floor(w * 0.72);
+        const cropH = Math.floor(h * 0.76);
+
+        const tempCanvas = document.createElement("canvas");
+        tempCanvas.width = cropW;
+        tempCanvas.height = cropH;
+        const tCtx = tempCanvas.getContext("2d");
+        tCtx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+
+        const imgData = tCtx.getImageData(0, 0, cropW, cropH);
+        const d = imgData.data;
+
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i];
+          const g = d[i + 1];
+          const b = d[i + 2];
+          const brightness = (r + g + b) / 3;
+          const maxCh = Math.max(r, g, b);
+          const minCh = Math.min(r, g, b);
+          const sat = maxCh - minCh;
+
+          // 把水墨畫的米白/淺灰底色轉為透明，雪男本體保持 100% 實心不透明
+          const isCreamBg = r > 155 && g > 140 && b > 105 && brightness > 140 && sat < 65;
+          if (isCreamBg || (brightness > 175 && sat < 50)) {
+            d[i + 3] = 0;
+          } else {
+            d[i + 3] = 255;
+          }
+        }
+        tCtx.putImageData(imgData, 0, 0);
+
+        yetiCutoutCanvas.width = cropW;
+        yetiCutoutCanvas.height = cropH;
+        yetiCutoutCtx.clearRect(0, 0, cropW, cropH);
+        yetiCutoutCtx.drawImage(tempCanvas, 0, 0);
+        yetiCutoutReady = true;
+      } catch (e) {
+        yetiCutoutReady = false;
+      }
+    }
 
     const screens = {
       home: document.getElementById("homeScreen"),
@@ -526,6 +598,7 @@
       if (photoIdx < PHOTO_CANDIDATES.length) {
         const nextSrc = PHOTO_CANDIDATES[photoIdx];
         yetiImg.src = nextSrc;
+        loadCutoutFromBlob(nextSrc);
         document.querySelectorAll(".yeti-avatar").forEach(el => {
           el.src = nextSrc;
         });
@@ -879,71 +952,56 @@
       document.getElementById("settingsModal").classList.remove("open");
     }
 
-    function drawSingleSolidYeti(ctx, x, y, w, h, mirror = false) {
+    function drawBothShouldersYeti(ctx, width, height, nowMs) {
+      if (!yetiCutoutReady) {
+        if (yetiImg.complete && yetiImg.naturalWidth > 0) {
+          buildYetiCutout(yetiImg);
+        }
+      }
+
+      const scaleBoost = isSpeakingEffect ? 1.12 : 1.0;
+      const yetiH = Math.min(width, height) * 0.27 * scaleBoost;
+      const aspect = yetiCutoutReady
+        ? yetiCutoutCanvas.width / yetiCutoutCanvas.height
+        : 0.9;
+      const yetiW = yetiH * aspect;
+
+      const shakeX = isSpeakingEffect
+        ? Math.sin(nowMs * 0.055) * 8
+        : Math.sin(nowMs * 0.003) * 2.5;
+      const shakeY = isSpeakingEffect
+        ? Math.cos(nowMs * 0.065) * 6
+        : Math.cos(nowMs * 0.0025) * 2;
+
+      // 放在左右肩膀外側位置，讓中間的人臉完整露出
+      const shoulderY = height * 0.42 + shakeY;
+      const leftX = width * 0.02 + (isSpeakingEffect ? yetiW * 0.08 : 0) + shakeX;
+      const rightX = width - yetiW - width * 0.02 - (isSpeakingEffect ? yetiW * 0.08 : 0) - shakeX;
+
       ctx.save();
       ctx.globalAlpha = 1.0;
 
-      // 圓角卡片底框＋紅邊，保證 100% 實心不透明且清楚完整
-      const r = Math.min(w, h) * 0.14;
-      ctx.beginPath();
-      ctx.moveTo(x + r, y);
-      ctx.lineTo(x + w - r, y);
-      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-      ctx.lineTo(x + w, y + h - r);
-      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-      ctx.lineTo(x + r, y + h);
-      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-      ctx.lineTo(x, y + r);
-      ctx.quadraticCurveTo(x, y, x + r, y);
-      ctx.closePath();
-      ctx.clip();
+      if (yetiCutoutReady) {
+        // 左肩去背實心雪男（面向內側）
+        ctx.save();
+        ctx.translate(leftX + yetiW, shoulderY);
+        ctx.scale(-1, 1);
+        ctx.drawImage(yetiCutoutCanvas, 0, 0, yetiW, yetiH);
+        ctx.restore();
 
-      if (yetiImg.complete && yetiImg.naturalWidth > 0) {
-        if (mirror) {
-          ctx.translate(x + w, y);
-          ctx.scale(-1, 1);
-          ctx.drawImage(yetiImg, 0, 0, w, h);
-        } else {
-          ctx.drawImage(yetiImg, x, y, w, h);
-        }
-      } else {
-        ctx.fillStyle = "#1c1917";
-        ctx.fillRect(x, y, w, h);
+        // 右肩去背實心雪男
+        ctx.drawImage(yetiCutoutCanvas, rightX, shoulderY, yetiW, yetiH);
+      } else if (yetiImg.complete && yetiImg.naturalWidth > 0) {
+        ctx.save();
+        ctx.translate(leftX + yetiW, shoulderY);
+        ctx.scale(-1, 1);
+        ctx.drawImage(yetiImg, 0, 0, yetiW, yetiH);
+        ctx.restore();
+
+        ctx.drawImage(yetiImg, rightX, shoulderY, yetiW, yetiH);
       }
 
       ctx.restore();
-
-      ctx.save();
-      ctx.globalAlpha = 1.0;
-      ctx.strokeStyle = isSpeakingEffect ? "#fca5a5" : "#ef4444";
-      ctx.lineWidth = isSpeakingEffect ? 5 : 3;
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, r);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    function drawBothShouldersYeti(ctx, width, height, nowMs) {
-      const scaleBoost = isSpeakingEffect ? 1.12 : 1.0;
-      const yetiH = Math.min(width, height) * 0.44 * scaleBoost;
-      const yetiW = yetiH * 0.88;
-
-      const shakeX = isSpeakingEffect
-        ? Math.sin(nowMs * 0.055) * 10
-        : Math.sin(nowMs * 0.003) * 3;
-      const shakeY = isSpeakingEffect
-        ? Math.cos(nowMs * 0.065) * 8
-        : Math.cos(nowMs * 0.0025) * 2;
-
-      const shoulderY = height * 0.34 + shakeY;
-
-      // 左肩雪男
-      const leftX = width * 0.03 + (isSpeakingEffect ? yetiW * 0.08 : 0) + shakeX;
-      drawSingleSolidYeti(ctx, leftX, shoulderY, yetiW, yetiH, true);
-
-      // 右肩雪男
-      const rightX = width - yetiW - width * 0.03 - (isSpeakingEffect ? yetiW * 0.08 : 0) - shakeX;
-      drawSingleSolidYeti(ctx, rightX, shoulderY, yetiW, yetiH, false);
     }
 
     function renderArFrame(nowMs = 0) {
@@ -960,14 +1018,14 @@
           canvas.height = vh;
         }
 
-        // 1. 鏡像前鏡頭畫面
+        // 1. 鏡像前鏡頭完整人像畫面
         ctx.save();
         ctx.translate(vw, 0);
         ctx.scale(-1, 1);
         ctx.drawImage(videoEl, 0, 0, vw, vh);
         ctx.restore();
 
-        // 2. 左右肩膀各站一隻 100% 實心雪男
+        // 2. 左右肩膀各站一隻去背雪男
         drawBothShouldersYeti(ctx, vw, vh, nowMs);
       }
 
@@ -1006,7 +1064,7 @@
 
         videoEl.srcObject = camStream;
         await videoEl.play();
-        segStatus.textContent = "👹 左右肩膀各站一隻雪男";
+        segStatus.textContent = "👹 左右肩膀各站一隻去背雪男";
         rafId = requestAnimationFrame(renderArFrame);
       } catch (err) {
         console.error(err);
