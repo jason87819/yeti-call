@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>雪男來電 v8.6 分享通用版（小朋友＋語速調整）</title>
+  <style>
+    :root {
+      --bg-dark: #090507;
+      --text-main: #fef2f2;
+      --text-sub: #fca5a5;
+      --green: #16a34a;
+      --red: #dc2626;
+      --amber: #d97706;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: radial-gradient(circle at top, #27090e 0%, #090507 75%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      overflow: hidden;
+    }
+    .screen {
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100dvh;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 12px 14px 14px;
+      position: relative;
+    }
+    .screen.active {
+      display: flex;
+    }
+    .screen.horror-flash {
+      animation: horrorFlash 0.22s infinite alternate;
+    }
+    @keyframes horrorFlash {
+      from { box-shadow: inset 0 0 30px rgba(220, 38, 38, 0.25); }
+      to   { box-shadow: inset 0 0 85px rgba(220, 38, 38, 0.8); }
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--text-sub);
+    }
+    .icon-btn {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: #fff;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .caller-info {
+      text-align: center;
+      margin-top: 0;
+    }
+    .avatar-wrap {
+      width: 268px;
+      height: 268px;
+      margin: 0 auto 6px;
+      border-radius: 50%;
+      background: #1c1917;
+      padding: 6px;
+      border: 2.5px solid rgba(239, 68, 68, 0.75);
+      box-shadow: 0 0 30px rgba(220, 38, 38, 0.52);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .avatar-wrap.speaking {
+      animation: beastRage 0.14s infinite alternate;
+      box-shadow: 0 0 46px rgba(239, 68, 68, 0.95);
+    }
+    .avatar-wrap.ringing {
+      animation: shakeRing 0.25s infinite;
+    }
+    @keyframes beastRage {
+      from { transform: scale(1.01) rotate(-3deg) translateX(-2px); }
+      to   { transform: scale(1.07) rotate(3deg) translateX(2px); }
+    }
+    @keyframes shakeRing {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-7deg); }
+      75% { transform: rotate(7deg); }
+    }
+    .avatar-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+      filter: contrast(1.22) saturate(0.85);
+    }
+    .caller-name {
+      font-size: 1.38rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #fee2e2;
+      text-shadow: 0 2px 12px rgba(220,38,38,0.65);
+    }
+    .call-status {
+      margin-top: 1px;
+      font-size: 0.82rem;
+      color: var(--text-sub);
+    }
+    .subtitle-box {
+      background: rgba(29, 12, 16, 0.92);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 14px;
+      padding: 7px 12px;
+      min-height: 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      margin: 3px 0;
+    }
+    .yeti-line {
+      font-size: 0.94rem;
+      font-weight: 700;
+      line-height: 1.32;
+      color: #fecaca;
+    }
+    .home-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .big-btn {
+      border: none;
+      border-radius: 18px;
+      padding: 15px;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-green { background: var(--green); }
+    .btn-amber { background: var(--amber); color: #111827; }
+    .btn-red   { background: var(--red); }
+    .in-call-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .quick-chips {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .chip {
+      background: rgba(127, 29, 29, 0.38);
+      border: 1px solid rgba(248, 113, 113, 0.3);
+      color: #fee2e2;
+      border-radius: 11px;
+      padding: 8px 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-align: center;
+      cursor: pointer;
+    }
+    .chip:active {
+      background: rgba(220, 38, 38, 0.65);
+      transform: scale(0.97);
+    }
+    .roar-chip {
+      grid-column: span 2;
+      background: linear-gradient(135deg, #b91c1c, #450a0a);
+      border: 1px solid rgba(254, 202, 202, 0.5);
+      color: #ffffff;
+      font-size: 0.9rem;
+      padding: 9px;
+      box-shadow: 0 4px 16px rgba(220, 38, 38, 0.45);
+    }
+    .hangup-row {
+      display: flex;
+      justify-content: center;
+      gap: 36px;
+      margin-top: 2px;
+    }
+    .round-btn {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      border: none;
+      font-size: 1.25rem;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.55);
+    }
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.84);
+      display: none;
+      align-items: flex-end;
+      z-index: 50;
+    }
+    .modal.open {
+      display: flex;
+    }
+    .sheet {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      background: #1c0b0e;
+      border-top: 1px solid rgba(248,113,113,0.35);
+      border-radius: 24px 24px 0 0;
+      padding: 20px;
+      max-height: 85dvh;
+      overflow-y: auto;
+    }
+    .sheet h2 {
+      margin: 0 0 14px;
+      font-size: 1.15rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .field {
+      margin-bottom: 14px;
+    }
+    .field label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+    }
+    input[type="range"] {
+      width: 100%;
+    }
+    .file-ref {
+      font-size: 0.78rem;
+      color: #fca5a5;
+      background: rgba(127, 29, 29, 0.25);
+      border: 1px solid rgba(248, 113, 113, 0.2);
+      border-radius: 10px;
+      padding: 8px 10px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 畫面 1：待機主畫面 -->
+  <div id="homeScreen" class="screen active">
+    <div class="top-bar">
+      <span>🩸 狂暴雪男專線 v8.6</span>
+      <button class="icon-btn" onclick="openSettings()">⚙️ 語速＆音量</button>
+    </div>
+
+    <div class="caller-info">
+      <div class="avatar-wrap">
+        <img class="yeti-avatar" src="yeti.jpg" alt="雪男" onerror="tryNextPhotoSrc(this)" />
+      </div>
+      <div class="caller-name">狂暴雪男怪獸</div>
+      <div class="call-status">自動讀取同資料夾照片與錄音檔</div>
+    </div>
+
+    <div class="home-actions">
+      <button class="big-btn btn-green" onclick="startOutgoingCall()">
+        📞 撥號呼叫怪獸雪男
+      </button>
+      <button class="big-btn btn-amber" onclick="startIncomingCall()">
+        📲 模擬「怪獸雪男來電！」
+      </button>
+    </div>
+  </div>
+
+  <!-- 畫面 2：來電響鈴畫面 -->
+  <div id="ringScreen" class="screen">
+    <div class="top-bar">
+      <span>⚠️ 怪獸來電警告</span>
+      <span>低頻震動中</span>
+    </div>
+
+    <div class="caller-info">
+      <div class="avatar-wrap ringing">
+        <img class="yeti-avatar" src="yeti.jpg" alt="雪男" onerror="tryNextPhotoSrc(this)" />
+      </div>
+      <div class="caller-name">狂暴雪男怪獸</div>
+      <div class="call-status">正在從雪山深處打來...</div>
+    </div>
+
+    <div class="hangup-row" style="margin-bottom: 18px;">
+      <button class="round-btn btn-red" onclick="endCall()">📵</button>
+      <button class="round-btn btn-green" onclick="acceptIncomingCall()">📞</button>
+    </div>
+  </div>
+
+  <!-- 畫面 3：通話中互動畫面 -->
+  <div id="callScreen" class="screen">
+    <div class="top-bar">
+      <span id="callTimer">00:00</span>
+      <button class="icon-btn" onclick="openSettings()">🎛️ 語速＆音量</button>
+    </div>
+
+    <div class="caller-info">
+      <div id="talkingAvatar" class="avatar-wrap">
+        <img class="yeti-avatar" src="yeti.jpg" alt="雪男" onerror="tryNextPhotoSrc(this)" />
+      </div>
+      <div class="caller-name">狂暴雪男怪獸</div>
+      <div id="liveStatus" class="call-status">怪獸已接通</div>
+    </div>
+
+    <div class="subtitle-box">
+      <div id="yetiLine" class="yeti-line">「我是雪男，小朋友不聽話嗎？」</div>
+    </div>
+
+    <div class="in-call-panel">
+      <div class="quick-chips">
+        <div class="chip roar-chip" onclick="triggerHorrorRoar(2.0, true)">
+          👹 恐怖怪獸大咆哮（低吼＋撕裂聲）
+        </div>
+        <div class="chip" onclick="playMonsterClip('yeti_intro.mp3', '我是雪男，小朋友不聽話嗎？', 1.2)">
+          👹 雪男問小朋友
+        </div>
+        <div class="chip" onclick="playMonsterClip('yeti_eat.mp3', '你再不好好吃飯我就過去找你', 1.25)">
+          🍚 不好好吃飯
+        </div>
+        <div class="chip" onclick="playMonsterClip('yeti_sleep.mp3', '你再不好好睡覺我就過去找你', 1.25)">
+          🌙 不好好睡覺
+        </div>
+        <div class="chip" onclick="playMonsterClip('yeti_forgive.mp3', '既然你答應要乖乖聽話那我這次就放過你', 0.9)">
+          ⭐ 乖乖就放過你
+        </div>
+      </div>
+
+      <div class="hangup-row">
+        <button class="round-btn btn-red" onclick="endCall()">📵</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 設定抽屜 -->
+  <div id="settingsModal" class="modal" onclick="if(event.target===this) closeSettings()">
+    <div class="sheet">
+      <h2>
+        <span>⚙️ 語速與音量</span>
+        <button class="icon-btn" onclick="closeSettings()">完成</button>
+      </h2>
+
+      <div class="field">
+        <label>講話速度：<span id="rateLabel">1.00x</span></label>
+        <input id="rateInput" type="range" min="0.6" max="1.5" step="0.05" value="1.0"
+          oninput="applyPlaybackRate()" />
+      </div>
+
+      <div class="field">
+        <label>咆哮與語音音量：<span id="volLabel">95%</span></label>
+        <input id="volInput" type="range" min="0.2" max="1.0" step="0.05" value="0.95"
+          oninput="document.getElementById('volLabel').textContent = Math.round(this.value*100) + '%'" />
+      </div>
+
+      <div class="field">
+        <label>固定讀取同資料夾檔名：</label>
+        <div class="file-ref">
+          照片：<code>yeti.jpg</code>（找不到時自動試 <code>yeti</code>）<br />
+          音效：<code>yeti_intro.mp3</code>、<code>yeti_eat.mp3</code>、<code>yeti_sleep.mp3</code>、<code>yeti_forgive.mp3</code>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PHOTO_CANDIDATES = ["yeti.jpg", "yeti"];
+    let photoIdx = 0;
+    let ringInterval = null;
+    let timerInterval = null;
+    let seconds = 0;
+    let audioCtx = null;
+    let activeAudio = null;
+
+    const screens = {
+      home: document.getElementById("homeScreen"),
+      ring: document.getElementById("ringScreen"),
+      call: document.getElementById("callScreen")
+    };
+
+    function showScreen(name) {
+      Object.values(screens).forEach(s => s.classList.remove("active"));
+      screens[name].classList.add("active");
+    }
+
+    function tryNextPhotoSrc(img) {
+      photoIdx++;
+      if (photoIdx < PHOTO_CANDIDATES.length) {
+        const nextSrc = PHOTO_CANDIDATES[photoIdx];
+        document.querySelectorAll(".yeti-avatar").forEach(el => {
+          el.src = nextSrc;
+        });
+      } else {
+        img.onerror = null;
+      }
+    }
+
+    function getPlaybackRate() {
+      return parseFloat(document.getElementById("rateInput")?.value || "1.0");
+    }
+
+    function applyPlaybackRate() {
+      const rate = getPlaybackRate();
+      document.getElementById("rateLabel").textContent = `${rate.toFixed(2)}x`;
+      if (activeAudio) {
+        activeAudio.playbackRate = rate;
+      }
+    }
+
+    function getAudioCtx() {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+
+    function stopCurrentAudio() {
+      if (activeAudio) {
+        activeAudio.pause();
+        activeAudio.currentTime = 0;
+        activeAudio = null;
+      }
+    }
+
+    function playHorrorRoar(duration = 1.6, withScreech = false) {
+      return new Promise((resolve) => {
+        try {
+          const ctx = getAudioCtx();
+          const now = ctx.currentTime;
+          const vol = parseFloat(document.getElementById("volInput")?.value || "0.95");
+
+          const osc1 = ctx.createOscillator();
+          osc1.type = "sawtooth";
+          osc1.frequency.setValueAtTime(84, now);
+          osc1.frequency.linearRampToValueAtTime(112, now + duration * 0.25);
+          osc1.frequency.exponentialRampToValueAtTime(44, now + duration);
+
+          const osc2 = ctx.createOscillator();
+          osc2.type = "square";
+          osc2.frequency.setValueAtTime(48, now);
+          osc2.frequency.linearRampToValueAtTime(64, now + duration * 0.25);
+          osc2.frequency.exponentialRampToValueAtTime(30, now + duration);
+
+          const lfo = ctx.createOscillator();
+          lfo.type = "sine";
+          lfo.frequency.setValueAtTime(28, now);
+          const lfoGain = ctx.createGain();
+          lfoGain.gain.setValueAtTime(22, now);
+          lfo.connect(lfoGain);
+          lfoGain.connect(osc1.frequency);
+
+          const bufferSize = Math.floor(ctx.sampleRate * duration);
+          const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+          const noise = ctx.createBufferSource();
+          noise.buffer = noiseBuffer;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = "lowpass";
+          filter.frequency.setValueAtTime(350, now);
+          filter.frequency.linearRampToValueAtTime(620, now + duration * 0.25);
+          filter.frequency.exponentialRampToValueAtTime(150, now + duration);
+          filter.Q.value = 4.2;
+
+          const masterGain = ctx.createGain();
+          masterGain.gain.setValueAtTime(0.01, now);
+          masterGain.gain.linearRampToValueAtTime(0.75 * vol, now + 0.1);
+          masterGain.gain.setValueAtTime(0.65 * vol, now + duration * 0.65);
+          masterGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          const noiseGain = ctx.createGain();
+          noiseGain.gain.setValueAtTime(0.35, now);
+
+          osc1.connect(filter);
+          osc2.connect(filter);
+          noise.connect(noiseGain);
+          noiseGain.connect(filter);
+          filter.connect(masterGain);
+          masterGain.connect(ctx.destination);
+
+          osc1.start(now);
+          osc2.start(now);
+          lfo.start(now);
+          noise.start(now);
+
+          osc1.stop(now + duration);
+          osc2.stop(now + duration);
+          lfo.stop(now + duration);
+          noise.stop(now + duration);
+
+          if (withScreech) {
+            const screechOsc = ctx.createOscillator();
+            screechOsc.type = "sawtooth";
+            const sStart = now + duration * 0.35;
+            const sDur = duration * 0.5;
+            screechOsc.frequency.setValueAtTime(300, sStart);
+            screechOsc.frequency.exponentialRampToValueAtTime(520, sStart + sDur * 0.3);
+            screechOsc.frequency.exponentialRampToValueAtTime(175, sStart + sDur);
+
+            const sGain = ctx.createGain();
+            sGain.gain.setValueAtTime(0.001, sStart);
+            sGain.gain.linearRampToValueAtTime(0.2 * vol, sStart + 0.06);
+            sGain.gain.exponentialRampToValueAtTime(0.001, sStart + sDur);
+
+            screechOsc.connect(sGain);
+            sGain.connect(ctx.destination);
+            screechOsc.start(sStart);
+            screechOsc.stop(sStart + sDur);
+          }
+
+          if (navigator.vibrate) {
+            navigator.vibrate([250, 60, 350, 60, 350]);
+          }
+
+          const avatar = document.getElementById("talkingAvatar");
+          const callScreen = document.getElementById("callScreen");
+          if (avatar) avatar.classList.add("speaking");
+          if (callScreen) callScreen.classList.add("horror-flash");
+
+          setTimeout(() => {
+            if (avatar) avatar.classList.remove("speaking");
+            if (callScreen) callScreen.classList.remove("horror-flash");
+            resolve();
+          }, duration * 1000);
+        } catch (e) {
+          resolve();
+        }
+      });
+    }
+
+    function playAudioFile(src) {
+      return new Promise((resolve) => {
+        try {
+          stopCurrentAudio();
+          const audio = new Audio(src);
+          activeAudio = audio;
+          audio.volume = parseFloat(document.getElementById("volInput")?.value || "0.95");
+          audio.playbackRate = getPlaybackRate();
+
+          const avatar = document.getElementById("talkingAvatar");
+          const callScreen = document.getElementById("callScreen");
+          if (avatar) avatar.classList.add("speaking");
+          if (callScreen) callScreen.classList.add("horror-flash");
+
+          let done = false;
+          const finish = (failed = false) => {
+            if (done) return;
+            done = true;
+            if (avatar) avatar.classList.remove("speaking");
+            if (callScreen) callScreen.classList.remove("horror-flash");
+            if (activeAudio === audio) activeAudio = null;
+            if (failed) {
+              document.getElementById("liveStatus").textContent = `⚠️ 找不到同資料夾的 ${src}`;
+            }
+            resolve();
+          };
+
+          audio.onended = () => finish(false);
+          audio.onerror = () => finish(true);
+          setTimeout(() => finish(false), 12000);
+
+          const p = audio.play();
+          if (p && typeof p.catch === "function") {
+            p.catch(() => finish(true));
+          }
+        } catch (e) {
+          resolve();
+        }
+      });
+    }
+
+    async function playMonsterClip(audioSrc, subtitleText, roarDur = 1.2) {
+      stopCurrentAudio();
+      document.getElementById("yetiLine").textContent = `「${subtitleText}」`;
+      document.getElementById("liveStatus").textContent = "👹 狂暴雪男咆哮中...";
+      await playHorrorRoar(roarDur, false);
+      document.getElementById("liveStatus").textContent = `👹 怪獸低語中（${getPlaybackRate().toFixed(2)}x）...`;
+      await playAudioFile(audioSrc);
+      if (!document.getElementById("liveStatus").textContent.startsWith("⚠️")) {
+        document.getElementById("liveStatus").textContent = "通話中（怪獸正在盯著你...）";
+      }
+    }
+
+    function triggerHorrorRoar(duration = 2.0, withScreech = true) {
+      stopCurrentAudio();
+      document.getElementById("yetiLine").textContent = "「吼嗚嗚嗚～～～～！！！！」";
+      document.getElementById("liveStatus").textContent = "👹 怪獸恐怖大咆哮！";
+      playHorrorRoar(duration, withScreech).then(() => {
+        document.getElementById("liveStatus").textContent = "通話中（怪獸盯著你...）";
+      });
+    }
+
+    function beep(freq = 280, duration = 0.25) {
+      try {
+        const ctx = getAudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function startTimer() {
+      clearInterval(timerInterval);
+      seconds = 0;
+      document.getElementById("callTimer").textContent = "00:00";
+      timerInterval = setInterval(() => {
+        seconds++;
+        const m = String(Math.floor(seconds / 60)).padStart(2, "0");
+        const s = String(seconds % 60).padStart(2, "0");
+        document.getElementById("callTimer").textContent = `${m}:${s}`;
+      }, 1000);
+    }
+
+    function startOutgoingCall() {
+      showScreen("call");
+      document.getElementById("liveStatus").textContent = "撥號中...";
+      document.getElementById("yetiLine").textContent = "嘟～嘟～深淵連線中...";
+      beep(280, 0.28);
+      if (navigator.vibrate) navigator.vibrate(150);
+
+      setTimeout(() => beep(280, 0.28), 550);
+
+      setTimeout(() => {
+        startTimer();
+        playMonsterClip("yeti_intro.mp3", "我是雪男，小朋友不聽話嗎？", 1.2);
+      }, 1150);
+    }
+
+    function startIncomingCall() {
+      showScreen("ring");
+      clearInterval(ringInterval);
+      const ringOnce = () => {
+        beep(240, 0.25);
+        setTimeout(() => beep(175, 0.3), 240);
+        if (navigator.vibrate) navigator.vibrate([400, 120, 400]);
+      };
+      ringOnce();
+      ringInterval = setInterval(ringOnce, 1600);
+    }
+
+    function acceptIncomingCall() {
+      clearInterval(ringInterval);
+      showScreen("call");
+      startTimer();
+      playMonsterClip("yeti_intro.mp3", "我是雪男，小朋友不聽話嗎？", 1.2);
+    }
+
+    function endCall() {
+      clearInterval(ringInterval);
+      clearInterval(timerInterval);
+      stopCurrentAudio();
+      document.getElementById("talkingAvatar").classList.remove("speaking");
+      document.getElementById("callScreen").classList.remove("horror-flash");
+      showScreen("home");
+    }
+
+    function openSettings() {
+      document.getElementById("settingsModal").classList.add("open");
+    }
+    function closeSettings() {
+      document.getElementById("settingsModal").classList.remove("open");
+    }
+  </script>
+</body>
+</html>
