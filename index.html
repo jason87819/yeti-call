@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>雪男來電 v8.13 分享通用版（只在身後現身）</title>
+  <title>雪男來電 v8.15 分享通用版（左右肩膀各一隻實心雪男）</title>
   <link rel="icon" type="image/jpeg" href="yeti.jpg" />
   <link rel="apple-touch-icon" href="yeti.jpg" />
   <style>
@@ -342,7 +342,7 @@
   <!-- 畫面 1：待機主畫面 -->
   <div id="homeScreen" class="screen active">
     <div class="top-bar">
-      <span>🩸 狂暴雪男專線 v8.13</span>
+      <span>🩸 狂暴雪男專線 v8.15</span>
       <button class="icon-btn" onclick="openSettings()">⚙️ 語速＆音量</button>
     </div>
 
@@ -432,21 +432,21 @@
     </div>
   </div>
 
-  <!-- 前鏡頭＋人像分割：雪男只出現在身後 -->
+  <!-- 前鏡頭：左右肩膀各站一隻實心雪男 -->
   <div id="camStage">
     <div class="cam-top">
-      <span id="segStatus" class="cam-badge">📷 啟動前鏡頭與人像分割中...</span>
+      <span id="segStatus" class="cam-badge">👹 左右肩膀各站一隻雪男</span>
       <button class="icon-btn" onclick="closeBehindKidCamera()">✕ 關掉鏡頭</button>
     </div>
 
     <div class="cam-canvas-wrap">
       <canvas id="arCanvas"></canvas>
-      <div id="camSubtitle" class="cam-subtitle">「我看到小朋友躲在後面了...」</div>
+      <div id="camSubtitle" class="cam-subtitle">「我看到小朋友躲在鏡頭前面了...」</div>
     </div>
 
     <div class="cam-controls">
       <div class="chip roar-chip" onclick="triggerHorrorRoar(2.0)">
-        👹 身後大咆哮
+        👹 肩膀雪男大咆哮
       </div>
       <div class="chip" onclick="playMonsterClip('yeti_eat.mp3', '你再不好好吃飯我就過去找你', 1.25)">
         🍚 不好好吃飯
@@ -488,9 +488,7 @@
     </div>
   </div>
 
-  <script type="module">
-    import { FilesetResolver, ImageSegmenter } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
-
+  <script>
     const PHOTO_CANDIDATES = ["yeti.jpg", "yeti"];
     const ROAR_FILE = "yeti_roar.mp3";
     const STORAGE_RATE_KEY = "yeti_call_rate_v1";
@@ -507,75 +505,10 @@
     let videoEl = null;
     let rafId = null;
     let camActive = false;
-    let imageSegmenter = null;
-    let segmenterReady = false;
-    let lastVideoTime = -1;
     let isSpeakingEffect = false;
-    let latestMaskCanvas = null;
-
-    const maskCanvas = document.createElement("canvas");
-    const maskCtx = maskCanvas.getContext("2d", { willReadFrequently: true });
-    const yetiLayerCanvas = document.createElement("canvas");
-    const yetiLayerCtx = yetiLayerCanvas.getContext("2d");
-
-    const yetiCutoutCanvas = document.createElement("canvas");
-    const yetiCutoutCtx = yetiCutoutCanvas.getContext("2d");
-    let yetiCutoutReady = false;
 
     const yetiImg = new Image();
-    yetiImg.crossOrigin = "anonymous";
-    yetiImg.onload = () => buildYetiCutout(yetiImg);
     yetiImg.src = "yeti.jpg";
-
-    function buildYetiCutout(img) {
-      try {
-        const w = img.naturalWidth || img.width;
-        const h = img.naturalHeight || img.height;
-        if (!w || !h) return;
-
-        // 裁切水墨雪男主體，排除左下方米白底塊與四周白邊
-        const cropX = Math.floor(w * 0.28);
-        const cropY = Math.floor(h * 0.14);
-        const cropW = Math.floor(w * 0.68);
-        const cropH = Math.floor(h * 0.80);
-
-        const tempCanvas = document.createElement("canvas");
-        tempCanvas.width = cropW;
-        tempCanvas.height = cropH;
-        const tCtx = tempCanvas.getContext("2d");
-        tCtx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
-
-        const imgData = tCtx.getImageData(0, 0, cropW, cropH);
-        const d = imgData.data;
-
-        for (let i = 0; i < d.length; i += 4) {
-          const r = d[i];
-          const g = d[i + 1];
-          const b = d[i + 2];
-          const brightness = (r + g + b) / 3;
-          const maxCh = Math.max(r, g, b);
-          const minCh = Math.min(r, g, b);
-          const sat = maxCh - minCh;
-
-          // 把偏米白/淺灰底色（包含偏黃米色牆面）轉為透明，只留深色雪男與紅印章
-          const isWarmCreamBg = r > 155 && g > 140 && b > 105 && brightness > 138 && sat < 65;
-          if (isWarmCreamBg || (brightness > 175 && sat < 50)) {
-            d[i + 3] = 0;
-          } else {
-            d[i + 3] = 255;
-          }
-        }
-        tCtx.putImageData(imgData, 0, 0);
-
-        yetiCutoutCanvas.width = cropW;
-        yetiCutoutCanvas.height = cropH;
-        yetiCutoutCtx.clearRect(0, 0, cropW, cropH);
-        yetiCutoutCtx.drawImage(tempCanvas, 0, 0);
-        yetiCutoutReady = true;
-      } catch (e) {
-        yetiCutoutReady = false;
-      }
-    }
 
     const screens = {
       home: document.getElementById("homeScreen"),
@@ -946,88 +879,71 @@
       document.getElementById("settingsModal").classList.remove("open");
     }
 
-    async function ensureSegmenter() {
-      if (imageSegmenter) return true;
-      const segStatus = document.getElementById("segStatus");
-      try {
-        segStatus.textContent = "🧠 載入人像分割模型中...";
-        const vision = await FilesetResolver.forVisionTasks(
-          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-        );
-        imageSegmenter = await ImageSegmenter.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath:
-              "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite",
-            delegate: "GPU"
-          },
-          runningMode: "VIDEO",
-          outputCategoryMask: true,
-          outputConfidenceMasks: false
-        });
-        segmenterReady = true;
-        segStatus.textContent = "👹 雪男只在身後現身";
-        return true;
-      } catch (err) {
-        console.warn("Segmenter load failed:", err);
-        segmenterReady = false;
-        segStatus.textContent = "📷 相機已開啟";
-        return false;
+    function drawSingleSolidYeti(ctx, x, y, w, h, mirror = false) {
+      ctx.save();
+      ctx.globalAlpha = 1.0;
+
+      // 圓角卡片底框＋紅邊，保證 100% 實心不透明且清楚完整
+      const r = Math.min(w, h) * 0.14;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      ctx.clip();
+
+      if (yetiImg.complete && yetiImg.naturalWidth > 0) {
+        if (mirror) {
+          ctx.translate(x + w, y);
+          ctx.scale(-1, 1);
+          ctx.drawImage(yetiImg, 0, 0, w, h);
+        } else {
+          ctx.drawImage(yetiImg, x, y, w, h);
+        }
+      } else {
+        ctx.fillStyle = "#1c1917";
+        ctx.fillRect(x, y, w, h);
       }
+
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalAlpha = 1.0;
+      ctx.strokeStyle = isSpeakingEffect ? "#fca5a5" : "#ef4444";
+      ctx.lineWidth = isSpeakingEffect ? 5 : 3;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      ctx.stroke();
+      ctx.restore();
     }
 
-    function drawYetiBehindOnly(ctx, width, height, nowMs) {
-      if (!yetiCutoutReady) {
-        if (yetiImg.complete && yetiImg.naturalWidth > 0) {
-          buildYetiCutout(yetiImg);
-        }
-        if (!yetiCutoutReady) return;
-      }
-
-      yetiLayerCanvas.width = width;
-      yetiLayerCanvas.height = height;
-      yetiLayerCtx.clearRect(0, 0, width, height);
-
-      const aspect = yetiCutoutCanvas.width / yetiCutoutCanvas.height;
-      const baseH = Math.min(width, height) * (isSpeakingEffect ? 0.98 : 0.78);
-      const baseW = baseH * aspect;
+    function drawBothShouldersYeti(ctx, width, height, nowMs) {
+      const scaleBoost = isSpeakingEffect ? 1.12 : 1.0;
+      const yetiH = Math.min(width, height) * 0.44 * scaleBoost;
+      const yetiW = yetiH * 0.88;
 
       const shakeX = isSpeakingEffect
-        ? Math.sin(nowMs * 0.055) * 14
-        : Math.sin(nowMs * 0.003) * 5;
+        ? Math.sin(nowMs * 0.055) * 10
+        : Math.sin(nowMs * 0.003) * 3;
       const shakeY = isSpeakingEffect
-        ? Math.cos(nowMs * 0.065) * 10
-        : Math.cos(nowMs * 0.0025) * 3;
+        ? Math.cos(nowMs * 0.065) * 8
+        : Math.cos(nowMs * 0.0025) * 2;
 
-      // 放在畫面右側後方，咆哮時往內探出
-      const peekShift = isSpeakingEffect ? baseW * 0.14 : 0;
-      const targetX = width - baseW * 0.78 - peekShift + shakeX;
-      const targetY = height * 0.06 + shakeY;
+      const shoulderY = height * 0.34 + shakeY;
 
-      yetiLayerCtx.globalAlpha = 1.0;
-      yetiLayerCtx.drawImage(yetiCutoutCanvas, targetX, targetY, baseW, baseH);
+      // 左肩雪男
+      const leftX = width * 0.03 + (isSpeakingEffect ? yetiW * 0.08 : 0) + shakeX;
+      drawSingleSolidYeti(ctx, leftX, shoulderY, yetiW, yetiH, true);
 
-      // 若有人像遮罩，把「人所在的位置」從雪男圖層挖掉，確保雪男只在身後、不蓋人身上
-      if (segmenterReady && latestMaskCanvas) {
-        yetiLayerCtx.save();
-        yetiLayerCtx.globalCompositeOperation = "destination-out";
-        yetiLayerCtx.filter = "blur(2px)";
-        yetiLayerCtx.translate(width, 0);
-        yetiLayerCtx.scale(-1, 1);
-        yetiLayerCtx.drawImage(
-          latestMaskCanvas,
-          0,
-          0,
-          latestMaskCanvas.width,
-          latestMaskCanvas.height,
-          0,
-          0,
-          width,
-          height
-        );
-        yetiLayerCtx.restore();
-      }
-
-      ctx.drawImage(yetiLayerCanvas, 0, 0);
+      // 右肩雪男
+      const rightX = width - yetiW - width * 0.03 - (isSpeakingEffect ? yetiW * 0.08 : 0) - shakeX;
+      drawSingleSolidYeti(ctx, rightX, shoulderY, yetiW, yetiH, false);
     }
 
     function renderArFrame(nowMs = 0) {
@@ -1042,10 +958,6 @@
         if (canvas.width !== vw || canvas.height !== vh) {
           canvas.width = vw;
           canvas.height = vh;
-          maskCanvas.width = vw;
-          maskCanvas.height = vh;
-          yetiLayerCanvas.width = vw;
-          yetiLayerCanvas.height = vh;
         }
 
         // 1. 鏡像前鏡頭畫面
@@ -1055,42 +967,8 @@
         ctx.drawImage(videoEl, 0, 0, vw, vh);
         ctx.restore();
 
-        // 2. 更新人像遮罩
-        if (segmenterReady && imageSegmenter && videoEl.currentTime !== lastVideoTime) {
-          lastVideoTime = videoEl.currentTime;
-          try {
-            imageSegmenter.segmentForVideo(videoEl, nowMs, (result) => {
-              const categoryMask = result?.categoryMask;
-              if (!categoryMask) return;
-              const maskData = categoryMask.getAsUint8Array();
-              const mw = categoryMask.width;
-              const mh = categoryMask.height;
-
-              if (maskCanvas.width !== mw || maskCanvas.height !== mh) {
-                maskCanvas.width = mw;
-                maskCanvas.height = mh;
-              }
-
-              const imgData = maskCtx.createImageData(mw, mh);
-              const pixels = imgData.data;
-              for (let i = 0; i < maskData.length; i++) {
-                // category > 0 視為人像前景（背景通常為 0）
-                const isPerson = maskData[i] > 0 ? 255 : 0;
-                const idx = i * 4;
-                pixels[idx] = 255;
-                pixels[idx + 1] = 255;
-                pixels[idx + 2] = 255;
-                pixels[idx + 3] = isPerson;
-              }
-              maskCtx.putImageData(imgData, 0, 0);
-              latestMaskCanvas = maskCanvas;
-              categoryMask.close();
-            });
-          } catch (e) {}
-        }
-
-        // 3. 畫出「只出現在身後背景區」的實心大隻雪男
-        drawYetiBehindOnly(ctx, vw, vh, nowMs);
+        // 2. 左右肩膀各站一隻 100% 實心雪男
+        drawBothShouldersYeti(ctx, vw, vh, nowMs);
       }
 
       rafId = requestAnimationFrame(renderArFrame);
@@ -1128,8 +1006,7 @@
 
         videoEl.srcObject = camStream;
         await videoEl.play();
-
-        await ensureSegmenter();
+        segStatus.textContent = "👹 左右肩膀各站一隻雪男";
         rafId = requestAnimationFrame(renderArFrame);
       } catch (err) {
         console.error(err);
@@ -1150,25 +1027,9 @@
       if (videoEl) {
         videoEl.srcObject = null;
       }
-      lastVideoTime = -1;
-      latestMaskCanvas = null;
       document.getElementById("camStage").classList.remove("open");
       document.getElementById("camBtn").classList.remove("active-cam");
     }
-
-    window.openSettings = openSettings;
-    window.closeSettings = closeSettings;
-    window.applyPlaybackRate = applyPlaybackRate;
-    window.applyVolume = applyVolume;
-    window.tryNextPhotoSrc = tryNextPhotoSrc;
-    window.startOutgoingCall = startOutgoingCall;
-    window.startIncomingCall = startIncomingCall;
-    window.acceptIncomingCall = acceptIncomingCall;
-    window.endCall = endCall;
-    window.playMonsterClip = playMonsterClip;
-    window.triggerHorrorRoar = triggerHorrorRoar;
-    window.openBehindKidCamera = openBehindKidCamera;
-    window.closeBehindKidCamera = closeBehindKidCamera;
 
     loadSavedSettings();
   </script>
