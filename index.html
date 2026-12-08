@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>雪男來電 v8.10 分享通用版（身後探頭＋去白底）</title>
+  <title>雪男來電 v8.11 分享通用版（實心大隻身後現身）</title>
   <link rel="icon" type="image/jpeg" href="yeti.jpg" />
   <link rel="apple-touch-icon" href="yeti.jpg" />
   <style>
@@ -266,7 +266,6 @@
       line-height: 1.5;
     }
 
-    /* 前鏡頭＋人像分割疊層視窗 */
     #camStage {
       display: none;
       position: fixed;
@@ -343,7 +342,7 @@
   <!-- 畫面 1：待機主畫面 -->
   <div id="homeScreen" class="screen active">
     <div class="top-bar">
-      <span>🩸 狂暴雪男專線 v8.10</span>
+      <span>🩸 狂暴雪男專線 v8.11</span>
       <button class="icon-btn" onclick="openSettings()">⚙️ 語速＆音量</button>
     </div>
 
@@ -520,7 +519,7 @@
     const fgCanvas = document.createElement("canvas");
     const fgCtx = fgCanvas.getContext("2d");
 
-    // 去白底後的雪男精靈圖
+    // 去白底後的雪男實心精靈圖
     const yetiCutoutCanvas = document.createElement("canvas");
     const yetiCutoutCtx = yetiCutoutCanvas.getContext("2d");
     let yetiCutoutReady = false;
@@ -536,11 +535,11 @@
         const h = img.naturalHeight || img.height;
         if (!w || !h) return;
 
-        // 裁切水墨主體中央偏下區域，避開邊緣印章與方框白邊
-        const cropX = Math.floor(w * 0.14);
-        const cropY = Math.floor(h * 0.10);
-        const cropW = Math.floor(w * 0.72);
-        const cropH = Math.floor(h * 0.84);
+        // 保留完整雪男本體（頭、手、身體與腳），只避開最外緣白邊
+        const cropX = Math.floor(w * 0.04);
+        const cropY = Math.floor(h * 0.05);
+        const cropW = Math.floor(w * 0.88);
+        const cropH = Math.floor(h * 0.90);
 
         const tempCanvas = document.createElement("canvas");
         tempCanvas.width = cropW;
@@ -560,28 +559,19 @@
           const minCh = Math.min(r, g, b);
           const sat = maxCh - minCh;
 
-          // 水墨畫中亮米色／白底像素轉為透明，保留深色墨線與雪男本體
-          if (brightness > 195 && sat < 45) {
+          // 只去掉亮米白底，雪男本體與紅色印章維持實心不透明
+          if (brightness > 205 && sat < 35) {
             d[i + 3] = 0;
-          } else if (brightness > 155 && sat < 40) {
-            const alphaFactor = Math.max(0, Math.min(1, (195 - brightness) / 40));
-            d[i + 3] = Math.round(d[i + 3] * alphaFactor);
           } else {
-            // 讓黑色雪男本體更扎實、帶一點暗紅邊緣感
-            d[i] = Math.min(255, Math.round(r * 0.9 + 18));
-            d[i + 1] = Math.round(g * 0.65);
-            d[i + 2] = Math.round(b * 0.65);
+            d[i + 3] = 255;
           }
         }
         tCtx.putImageData(imgData, 0, 0);
 
-        // 羽化邊緣避免生硬鋸齒
         yetiCutoutCanvas.width = cropW;
         yetiCutoutCanvas.height = cropH;
         yetiCutoutCtx.clearRect(0, 0, cropW, cropH);
-        yetiCutoutCtx.filter = "blur(1.2px)";
         yetiCutoutCtx.drawImage(tempCanvas, 0, 0);
-        yetiCutoutCtx.filter = "none";
         yetiCutoutReady = true;
       } catch (e) {
         yetiCutoutReady = false;
@@ -995,25 +985,25 @@
       }
 
       const aspect = yetiCutoutCanvas.width / yetiCutoutCanvas.height;
-      // 平常躲在右上／左上方側後方探頭，咆哮時往前探出放大
-      const peekProgress = isSpeakingEffect ? 1.0 : 0.35 + 0.12 * Math.sin(nowMs * 0.0022);
-      const baseH = Math.min(width, height) * (0.44 + peekProgress * 0.16);
+      // 放大雪男尺寸，咆哮或講話時更明顯往前探出
+      const peekProgress = isSpeakingEffect ? 1.0 : 0.45 + 0.12 * Math.sin(nowMs * 0.0022);
+      const baseH = Math.min(width, height) * (0.76 + peekProgress * 0.28);
       const baseW = baseH * aspect;
 
       const shakeX = isSpeakingEffect
-        ? Math.sin(nowMs * 0.05) * 12
-        : Math.sin(nowMs * 0.003) * 4;
+        ? Math.sin(nowMs * 0.055) * 16
+        : Math.sin(nowMs * 0.003) * 5;
       const shakeY = isSpeakingEffect
-        ? Math.cos(nowMs * 0.06) * 9
-        : Math.cos(nowMs * 0.0025) * 3;
+        ? Math.cos(nowMs * 0.065) * 12
+        : Math.cos(nowMs * 0.0025) * 4;
 
-      // 放在畫面右上後方（肩膀／頭頂側邊探頭，避免直接蓋住正臉）
-      const targetX = width - baseW * 0.62 - (peekProgress * baseW * 0.14) + shakeX;
-      const targetY = height * 0.08 + (1 - peekProgress) * (baseH * 0.18) + shakeY;
+      // 站在右後方探頭，放大後依然能看到完整雪男身形並被前景人像遮擋一部分
+      const targetX = width - baseW * 0.72 - (peekProgress * baseW * 0.14) + shakeX;
+      const targetY = height * 0.05 + (1 - peekProgress) * (baseH * 0.12) + shakeY;
 
       ctx.save();
       ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = isSpeakingEffect ? 0.96 : 0.85;
+      ctx.globalAlpha = 1.0;
       ctx.drawImage(yetiCutoutCanvas, targetX, targetY, baseW, baseH);
       ctx.restore();
     }
@@ -1059,7 +1049,7 @@
         ctx.drawImage(videoEl, 0, 0, vw, vh);
         ctx.restore();
 
-        // 2. 中層：去白底後的雪男從身後側邊探頭
+        // 2. 中層：實心、放大後的雪男從身後探頭
         drawYetiPeekingBehind(ctx, vw, vh, nowMs);
 
         // 3. 頂層：人像分割把小朋友前景蓋回雪男前面
